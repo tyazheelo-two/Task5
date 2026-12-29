@@ -1,0 +1,44 @@
+﻿@{
+    ViewData["Title"] = "Home";
+}
+
+<div class="container mt-5 text-center">
+    <h1 class="display-4 mb-3">Welcome!</h1>
+
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <p class="lead mb-4">
+            Welcome, @User.Identity.Name!
+        </p>
+
+        <form asp-controller="Account"
+              asp-action="Logout"
+              method="post">
+
+            <button type="submit"
+                    class="btn btn-danger btn-lg">
+                Logout
+            </button>
+        </form>
+    }
+    else
+    {
+        <p class="lead mb-4">
+            Welcome to Task5. Please register or login to continue.
+        </p>
+
+        <div class="d-flex justify-content-center gap-3">
+            <a asp-controller="Account"
+               asp-action="Register"
+               class="btn btn-primary btn-lg">
+                Register
+            </a>
+
+            <a asp-controller="Account"
+               asp-action="Login"
+               class="btn btn-outline-primary btn-lg">
+                Login
+            </a>
+        </div>
+    }
+</div>

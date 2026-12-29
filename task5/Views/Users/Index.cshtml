@@ -1,0 +1,184 @@
+﻿@model List<task5.Models.User>
+
+@{
+    ViewData["Title"] = "User Management";
+}
+
+<div class="container-fluid mt-4">
+    <h2 class="mb-4">User Management</h2>
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            @TempData["Message"]
+            <button type="button" class="btn-close"
+                    data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-body">
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <form id="usersForm" method="post" class="d-flex flex-wrap gap-2">
+                    @Html.AntiForgeryToken()
+
+                    <button type="submit"
+                            class="btn btn-warning"
+                            formaction="@Url.Action("Block", "Users")">
+                        Block
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-outline-success"
+                            formaction="@Url.Action("Unblock", "Users")"
+                            title="Unblock selected users"
+                            aria-label="Unblock selected users">
+                        <i class="bi bi-unlock"></i>
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-outline-danger"
+                            formaction="@Url.Action("Delete", "Users")"
+                            title="Delete selected users"
+                            aria-label="Delete selected users">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </form>
+
+                <form asp-action="DeleteUnverified"
+                      asp-controller="Users"
+                      method="post">
+                    @Html.AntiForgeryToken()
+
+                    <button type="submit"
+                            class="btn btn-outline-secondary"
+                            title="Delete all unverified users"
+                            aria-label="Delete all unverified users">
+                        <i class="bi bi-person-x"></i>
+                    </button>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>
+                                <input type="checkbox"
+                                       id="selectAll"
+                                       class="form-check-input"
+                                       title="Select all users"
+                                       aria-label="Select all users" />
+                            </th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Created At</th>
+                            <th>Last Login</th>
+                            <th>Email Verified At</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            foreach (var user in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <input type="checkbox"
+                                               name="userIds"
+                                               value="@user.Id"
+                                               class="form-check-input user-checkbox"
+                                               form="usersForm" />
+                                    </td>
+
+                                    <td>@user.Name</td>
+
+                                    <td>@user.Email</td>
+
+                                    <td>
+                                        @(user.CreatedAt.ToString("yyyy-MM-dd HH:mm"))
+                                    </td>
+
+                                    <td>
+                                        @(user.LastLogin.HasValue
+                                            ? user.LastLogin.Value.ToString("yyyy-MM-dd HH:mm")
+                                            : "Never")
+                                    </td>
+
+                                    <td>
+                                        @(user.EmailVerifiedAt.HasValue
+                                            ? user.EmailVerifiedAt.Value.ToString("yyyy-MM-dd HH:mm")
+                                            : "Not verified")
+                                    </td>
+
+                                    <td>
+                                        @if (user.Status == "active")
+                                        {
+                                            <span class="badge bg-success">Active</span>
+                                        }
+                                        else if (user.Status == "unverified")
+                                        {
+                                            <span class="badge bg-secondary">Unverified</span>
+                                        }
+                                        else if (user.Status == "blocked")
+                                        {
+                                            <span class="badge bg-danger">Blocked</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">@user.Status</span>
+                                        }
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    No users found.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const selectAll = document.getElementById("selectAll");
+
+        if (!(selectAll instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const userCheckboxes =
+            document.querySelectorAll('input.user-checkbox');
+
+        selectAll.addEventListener("change", function () {
+            userCheckboxes.forEach(checkbox => {
+                if (checkbox instanceof HTMLInputElement) {
+                    checkbox.checked = selectAll.checked;
+                }
+            });
+        });
+
+        userCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener("change", function () {
+                const checkboxes = Array.from(userCheckboxes);
+
+                selectAll.checked = checkboxes.every(item =>
+                    item instanceof HTMLInputElement && item.checked
+                );
+            });
+        });
+    })();
+</script>
