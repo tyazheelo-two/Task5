@@ -1,7 +1,11 @@
-﻿using MailKit.Net.Smtp;
-using MailKit.Security;
+﻿
+using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Flows;
+using Google.Apis.Auth.OAuth2.Responses;
+using Google.Apis.Gmail.v1;
+using Google.Apis.Gmail.v1.Data;
+using Google.Apis.Services;
 using MimeKit;
-using MailKit;
 using System.Text.Encodings.Web;
 
 namespace task5.Services
@@ -14,33 +18,61 @@ namespace task5.Services
         {
             _configuration = configuration;
         }
+
         public async Task SendVerificationEmailAsync(string recipientEmail, string confirmationLink)
         {
-            var emailSettings = _configuration.GetSection("EmailSettings");
+            var clientId = _configuration["Gmail:ClientId"];
+            var clientSecret = _configuration["Gmail:ClientSecret"];
+            var refreshToken = _configuration["Gmail:RefreshToken"];
+            var senderEmail = _configuration["Gmail:SenderEmail"];
 
-            var senderEmail = emailSettings["SenderEmail"];
-            var senderPassword = emailSettings["SenderPassword"];
-            var smtpServer = emailSettings["SmtpServer"];
-            var smtpPort = emailSettings["SmtpPort"];
-
-            if (string.IsNullOrWhiteSpace(senderEmail) ||
-                string.IsNullOrWhiteSpace(senderPassword) ||
-                string.IsNullOrWhiteSpace(smtpServer) ||
-                !int.TryParse(smtpPort, out int port))
+            if (string.IsNullOrWhiteSpace(clientId) ||
+                string.IsNullOrWhiteSpace(clientSecret) ||
+                string.IsNullOrWhiteSpace(refreshToken) ||
+                string.IsNullOrWhiteSpace(senderEmail))
             {
-                throw new InvalidOperationException("Email settings are not configured correctly.");
+                throw new InvalidOperationException(
+                    "Gmail API settings are not configured correctly.");
             }
+
+            var credential = new UserCredential(
+                new GoogleAuthorizationCodeFlow(
+                    new GoogleAuthorizationCodeFlow.Initializer
+                    {
+                        ClientSecrets = new ClientSecrets
+                        {
+                            ClientId = clientId,
+                            ClientSecret = clientSecret
+                        },
+                        Scopes = new[] { GmailService.Scope.GmailSend }
+                    }),
+                "user",
+                new TokenResponse { RefreshToken = refreshToken }
+                );
+
+            var gmailService = new GmailService(
+                new BaseClientService.Initializer
+                {
+                    HttpClientInitializer = credential,
+                    ApplicationName = "Task5"
+                });
+
+            var safeLink = HtmlEncoder.Default.Encode(confirmationLink);
 
             var message = new MimeMessage();
 
             message.From.Add(new MailboxAddress("Task5", senderEmail));
             message.To.Add(MailboxAddress.Parse(recipientEmail));
             message.Subject = "Confirm your Task5 account";
-            var safeLink = HtmlEncoder.Default.Encode(confirmationLink);
+
             message.Body = new BodyBuilder
             {
-                TextBody =
-                    $"Please confirm your email by opening this link:\n{confirmationLink}",
+                TextBody = $"""
+                    Please confirm your email by opening this link:
+                    {confirmationLink}
+
+                    This link will expire in 24 hours.
+                    """,
 
                 HtmlBody = $"""
                     <h2>Welcome to Task5!</h2>
@@ -50,16 +82,23 @@ namespace task5.Services
                     """
             }.ToMessageBody();
 
-            using var client = new SmtpClient();
+            using var stream = new MemoryStream();
+            await message.WriteToAsync(stream);
 
-            await client.ConnectAsync(
-                smtpServer,
-                port,
-                SecureSocketOptions.StartTls);
+            var gmailMessage = new Message
+            {
+                Raw = Base64UrlEncode(stream.ToArray())
+            };
 
-            await client.AuthenticateAsync(senderEmail, senderPassword);
-            await client.SendAsync(message);
-            await client.DisconnectAsync(true);
+            await gmailService.Users.Messages.Send(gmailMessage, "me").ExecuteAsync();
+        }
+
+        private static string Base64UrlEncode(byte[] input)
+        {
+            return Convert.ToBase64String(input)
+                .Replace("+", "-")
+                .Replace("/", "_")
+                .Replace("=", "");
         }
     }
 }
