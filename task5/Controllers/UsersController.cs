@@ -36,7 +36,9 @@ namespace task5.Controllers
             {
                 var count = await _userService.BlockUsersAsync(userIds);
 
-                TempData["Message"] = $"{count} users blocked successfully.";
+                TempData["Message"] = count > 0
+                    ? $"{count} users successfully blocked."
+                    : "No users were blocked. The selected users may have already been blocked or changed by another administrator. Please refresh the page.";
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -59,7 +61,9 @@ namespace task5.Controllers
             {
                 var count = await _userService.UnblockUsersAsync(userIds);
 
-                TempData["Message"] = $"{count} user unblocked successfully.";
+                TempData["Message"] = count > 0
+                    ? $"{count} users successfully unblocked."
+                    : "No users were unblocked. The selected users may have already been unblocked or changed by another administrator. Please refresh the page.";
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -83,7 +87,9 @@ namespace task5.Controllers
             {
                 var count = await _userService.DeleteUsersAsync(userIds);
 
-                TempData["Message"] = $"{count} users deleted successfully.";
+                TempData["Message"] = count > 0
+                    ? $"{count} users successfully deleted."
+                    : "No users were deleted. The selected users may have already been deleted or changed by another administrator. Please refresh the page.";
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -106,9 +112,17 @@ namespace task5.Controllers
                     .Select(u => u.Id)
                     .ToList();
 
+                if (userIds.Count == 0)
+                {
+                    TempData["Message"] = "There are no unverified users to delete.";
+                    return RedirectToAction(nameof(Index));
+                }
+
                 var count = await _userService.DeleteUsersAsync(userIds);
 
-                TempData["Message"] = $"{count} unverified user deleted successfully.";
+                TempData["Message"] = count > 0
+                    ? $"{count} unverified users deleted successfully."
+                    : "No unverified users were deleted. The selected users may have already been deleted or changed by another administrator. Please refresh the page.";
             }
             catch (DbUpdateConcurrencyException)
             {
