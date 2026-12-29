@@ -25,7 +25,9 @@
 
                     <button type="submit"
                             class="btn btn-warning"
-                            formaction="@Url.Action("Block", "Users")">
+                            formaction="@Url.Action("Block", "Users")"
+                            title="Block selected users"
+                            aria-label="Block selected users">
                         Block
                     </button>
 
@@ -61,7 +63,7 @@
             </div>
 
             <div class="table-responsive">
-                <table class="table table-hover table-striped align-middle">
+                <table class="table table-hover table-striped align-middle" style="min-width: 1100px;">
                     <thead class="table-light">
                         <tr>
                             <th>
@@ -91,6 +93,7 @@
                                                name="userIds"
                                                value="@user.Id"
                                                class="form-check-input user-checkbox"
+                                               data-status="@user.Status"
                                                form="usersForm" />
                                     </td>
 
@@ -153,32 +156,65 @@
 </div>
 
 <script>
+    
+    
     (() => {
-        const selectAll = document.getElementById("selectAll");
+        const selectAllElement = document.getElementById("selectAll");
 
-        if (!(selectAll instanceof HTMLInputElement)) {
+        if (!(selectAllElement instanceof HTMLInputElement)) {
             return;
         }
 
-        const userCheckboxes =
-            document.querySelectorAll('input.user-checkbox');
+        const selectAll = selectAllElement;
+
+        const userCheckboxes = Array.from(document.querySelectorAll("input.user-checkbox"))
+            .filter(checkbox => checkbox instanceof HTMLInputElement);
+        const blockElement = document.querySelector('button[formaction*="/Block"]');
+        const unblockElement = document.querySelector('button[formaction*="/Unblock"]');
+        const deleteElement = document.querySelector('button[formaction*="/Delete"]');
+
+        if (
+            !(blockElement instanceof HTMLButtonElement) ||
+            !(unblockElement instanceof HTMLButtonElement) ||
+            !(deleteElement instanceof HTMLButtonElement)
+        ) {
+            return;
+        }
+
+        const blockButton = blockElement;
+        const unblockButton = unblockElement;
+        const deleteButton = deleteElement;
+
+        function updateButtons() {
+            const selected = userCheckboxes.filter(checkbox => checkbox.checked);
+            const hasSelected = selected.length > 0;
+
+            const hasNonBlocked = selected.some(checkbox => checkbox.dataset.status !== "blocked");
+            const hasBlocked = selected.some(checkbox => checkbox.dataset.status === "blocked");
+
+            blockButton.disabled = !hasNonBlocked;
+            unblockButton.disabled = !hasBlocked;
+            deleteButton.disabled = !hasSelected;
+
+            selectAll.checked = userCheckboxes.length > 0 &&
+                selected.length === userCheckboxes.length;
+
+            selectAll.indeterminate = selected.length > 0 &&
+                selected.length < userCheckboxes.length;
+        }
 
         selectAll.addEventListener("change", function () {
             userCheckboxes.forEach(checkbox => {
-                if (checkbox instanceof HTMLInputElement) {
-                    checkbox.checked = selectAll.checked;
-                }
+                checkbox.checked = selectAll.checked;
             });
+            updateButtons();
         });
 
         userCheckboxes.forEach(checkbox => {
-            checkbox.addEventListener("change", function () {
-                const checkboxes = Array.from(userCheckboxes);
-
-                selectAll.checked = checkboxes.every(item =>
-                    item instanceof HTMLInputElement && item.checked
-                );
-            });
+            checkbox.addEventListener("change", updateButtons);
         });
+        updateButtons();
     })();
+
+
 </script>
