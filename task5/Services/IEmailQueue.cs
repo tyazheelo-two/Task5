@@ -2,7 +2,8 @@
 {
     public interface IEmailQueue
     {
-        Task QueueEmailAsync(string recipientEmail, string confirmationLink);
-        IAsyncEnumerable<(string Email, string Link)> ReadAllAsync(CancellationToken cancellationToken);
+        Task QueueVerificationEmailAsync(string recipientEmail, string confirmationLink);
+        Task QueuePasswordResetEmailAsync(string recipientEmail, string resetLink);
+        IAsyncEnumerable<(string Email, string Link, bool IsPasswordReset)> ReadAllAsync(CancellationToken cancellationToken);
     }
 }

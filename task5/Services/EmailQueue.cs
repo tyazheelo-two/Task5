@@ -4,15 +4,20 @@ namespace task5.Services
 {
     public class EmailQueue : IEmailQueue
     {
-        private readonly Channel<(string Email, string Link)> _queue =
-            Channel.CreateUnbounded<(string Email, string Link)>();
+        private readonly Channel<(string Email, string Link, bool IsPasswordReset)> _queue =
+           Channel.CreateUnbounded<(string Email, string Link, bool IsPasswordReset)>();
 
-        public async Task QueueEmailAsync(string recipientEmail, string confirmationLink)
+        public async Task QueueVerificationEmailAsync(string recipientEmail, string confirmationLink)
         {
-            await _queue.Writer.WriteAsync((recipientEmail, confirmationLink));
+            await _queue.Writer.WriteAsync((recipientEmail, confirmationLink, false));
+        }
+        public async Task QueuePasswordResetEmailAsync(string recipientEmail, string resetLink)
+        {
+            await _queue.Writer.WriteAsync((recipientEmail, resetLink, true));
         }
 
-        public IAsyncEnumerable<(string Email, string Link)> ReadAllAsync(CancellationToken cancellationToken)
+        public IAsyncEnumerable<(string Email, string Link, bool IsPasswordReset)> ReadAllAsync(
+            CancellationToken cancellationToken)
         {
             return _queue.Reader.ReadAllAsync(cancellationToken);
         }

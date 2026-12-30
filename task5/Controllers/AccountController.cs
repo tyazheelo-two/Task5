@@ -16,15 +16,18 @@ namespace task5.Controllers
         private readonly IUserService _userService;
         private readonly IEmailVerificationService _emailVerificationService;
         private readonly IEmailQueue _emailQueue;
+        private readonly IPasswordResetService _passwordResetService;
 
         public AccountController(
             IUserService userService,
             IEmailVerificationService emailVerificationService,
-            IEmailQueue emailQueue)
+            IEmailQueue emailQueue,
+            IPasswordResetService passwordResetService)
         {
             _userService = userService;
             _emailVerificationService = emailVerificationService;
             _emailQueue = emailQueue;
+            _passwordResetService = passwordResetService;
         }
 
         [AllowAnonymous]
@@ -62,7 +65,7 @@ namespace task5.Controllers
                     new { token },
                     Request.Scheme);
 
-                await _emailQueue.QueueEmailAsync(model.Email, confirmationLink);
+                await _emailQueue.QueueVerificationEmailAsync(model.Email, confirmationLink!);
 
                 ViewBag.Message = "Registration successful. Please check your email to verify your account.";
                 return View();
@@ -159,6 +162,85 @@ namespace task5.Controllers
             {
                 ModelState.AddModelError(string.Empty, "Login failed. Please try again later.");
 
+                return View(model);
+            }
+        }
+
+
+        [AllowAnonymous]
+        [HttpGet]
+        public IActionResult ForgotPassword()
+        {
+            return View(new ForgotPasswordViewModel());
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+        {
+            if (!ModelState.IsValid) return View(model);
+
+            try
+            {
+                var token = await _passwordResetService.CreateResetTokenAsync(model.Email);
+                if (token != null)
+                {
+                    var resetLink = Url.Action(
+                        nameof(ResetPassword),
+                        "Account",
+                        new { token },
+                        Request.Scheme);
+
+                    await _emailQueue.QueuePasswordResetEmailAsync(model.Email, resetLink!);
+                }
+
+                ViewBag.Message = "If an account with this email exists, a password reset link has been sent.";
+                return View();
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError(string.Empty, "Unable to process your request. Please try again later.");
+                return View(model);
+            }
+        }
+
+        [AllowAnonymous]
+        [HttpGet]
+        public IActionResult ResetPassword(string token)
+        {
+            return View(new ResetPasswordViewModel
+            {
+                Token = token ?? string.Empty
+            });
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            try
+            {
+                var result = await _passwordResetService.ResetPasswordAsync(model.Token, model.NewPassword);
+
+                if (!result)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        "This password reset link is invalid, expired, or has already been used.");
+                    return View(model);
+                }
+
+                TempData["Message"] = "Your password has been successfully reset. You can now log in.";
+                return RedirectToAction(nameof(Login));
+            }
+            catch (Exception)
+            {
+                ModelState.AddModelError(string.Empty, "Unable to reset your password. Please try again later.");
                 return View(model);
             }
         }

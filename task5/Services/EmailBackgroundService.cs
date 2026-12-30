@@ -5,9 +5,7 @@
         private readonly IEmailQueue _emailQueue;
         private readonly IServiceScopeFactory _scopeFactory;
 
-        public EmailBackgroundService(
-            IEmailQueue emailQueue,
-            IServiceScopeFactory scopeFactory)
+        public EmailBackgroundService(IEmailQueue emailQueue, IServiceScopeFactory scopeFactory)
         {
             _emailQueue = emailQueue;
             _scopeFactory = scopeFactory;
@@ -21,7 +19,14 @@
                 {
                     using var scope = _scopeFactory.CreateScope();
                     var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
-                    await emailService.SendVerificationEmailAsync(email.Email, email.Link);
+                    if (email.IsPasswordReset)
+                    {
+                        await emailService.SendPasswordResetEmailAsync(email.Email, email.Link);
+                    }
+                    else
+                    {
+                        await emailService.SendVerificationEmailAsync(email.Email, email.Link);
+                    }
                 }
                 catch (Exception ex)
                 {
